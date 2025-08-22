@@ -13,8 +13,15 @@ if (isset($_POST['add'])) {
     $quantity = $_POST['quantity'];
     $price = $_POST['price'];
 
-    $stmt = $conn->prepare("INSERT INTO item (name, catid, quantity, price) VALUES (?, ?, ?, ?)");
-    $stmt->execute([$name, $catid, $quantity, $price]);
+    // Kiểm tra nếu quantity và price không âm
+    if ($quantity >= 0 && $price >= 0) {
+        $stmt = $conn->prepare("INSERT INTO item (name, catid, quantity, price) VALUES (?, ?, ?, ?)");
+        $stmt->execute([$name, $catid, $quantity, $price]);
+        echo "Sản phẩm đã được thêm thành công!"; // Thông báo thành công
+    } else {
+        echo "Lỗi: Số lượng và giá không được là số âm!"; // Thông báo lỗi
+    }
+
 }
 
 // DELETE
@@ -32,13 +39,24 @@ if (isset($_POST['update'])) {
     $quantity = $_POST['quantity'];
     $price = $_POST['price'];
 
-    $stmt = $conn->prepare("UPDATE item SET name=?, catid=?, quantity=?, price=? WHERE itemid=?");
-    $stmt->execute([$name, $catid, $quantity, $price, $itemid]);
+
+    // Kiểm tra nếu quantity và price không âm
+    if ($quantity >= 0 && $price >= 0) {
+        $stmt = $conn->prepare("UPDATE item SET name=?, catid=?, quantity=?, price=? WHERE itemid=?");
+        $stmt->execute([$name, $catid, $quantity, $price, $itemid]);
+        echo "Sản phẩm đã được cập nhật thành công!"; // Thông báo thành công
+    } else {
+        echo "Lỗi: Số lượng và giá không được là số âm!"; // Thông báo lỗi
+    }
 }
 
 // Fetch all items
 $stmt = $conn->query("SELECT * FROM item");
 $items = $stmt->fetchAll();
+
+// Fetch all categories
+$catStmt = $conn->query("SELECT * FROM category");
+$categories = $catStmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <!DOCTYPE html>
@@ -53,7 +71,13 @@ $items = $stmt->fetchAll();
     <h2>Add New Item</h2>
     <form method="POST">
         Name: <input type="text" name="name" required><br>
-        Category ID: <input type="number" name="catid"><br>
+        Category:
+        <select name="catid" required>
+            <option value="">-- Select Category --</option>
+            <?php foreach ($categories as $cat): ?>
+                <option value="<?= $cat['catid'] ?>"><?= htmlspecialchars($cat['name']) ?></option>
+            <?php endforeach; ?>
+        </select><br>
         Quantity: <input type="number" name="quantity" required><br>
         Price: <input type="text" name="price" required><br>
         <button type="submit" name="add">Add Item</button>
@@ -67,7 +91,7 @@ $items = $stmt->fetchAll();
         <tr>
             <th>ID</th>
             <th>Name</th>
-            <th>CatID</th>
+            <th>Category</th>
             <th>Quantity</th>
             <th>Price</th>
             <th>Actions</th>
@@ -77,7 +101,15 @@ $items = $stmt->fetchAll();
             <form method="POST">
                 <td><?= $item['itemid'] ?></td>
                 <td><input type="text" name="name" value="<?= htmlspecialchars($item['name']) ?>"></td>
-                <td><input type="number" name="catid" value="<?= $item['catid'] ?>"></td>
+                <td>
+                    <select name="catid" required>
+                        <?php foreach ($categories as $cat): ?>
+                            <option value="<?= $cat['catid'] ?>" <?= ($cat['catid'] == $item['catid']) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($cat['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </td>
                 <td><input type="number" name="quantity" value="<?= $item['quantity'] ?>"></td>
                 <td><input type="text" name="price" value="<?= $item['price'] ?>"></td>
                 <td>

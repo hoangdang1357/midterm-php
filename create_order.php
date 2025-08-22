@@ -8,7 +8,7 @@ if (!$itemid || !$custid) {
     die("Invalid request.");
 }
 
-// Lấy thông tin item
+// Lấy thông tin item (có quantity)
 $stmt = $conn->prepare("SELECT * FROM item WHERE itemid = :id");
 $stmt->execute([':id' => $itemid]);
 $item = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -23,11 +23,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $custid = $_POST['custid'];
     $itemid = $_POST['itemid'];
 
-    $stmt = $conn->prepare("SELECT price FROM item WHERE itemid = :id");
+    // Lấy lại thông tin item để so sánh tồn kho
+    $stmt = $conn->prepare("SELECT price, quantity FROM item WHERE itemid = :id");
     $stmt->execute([':id' => $itemid]);
     $it = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($it && $quantity > 0) {
+    if ($it) {
+        if ($quantity <= 0) {
+            echo "<script>alert('Quantity must be greater than 0'); window.history.back();</script>";
+            exit;
+        }
+
+        if ($quantity > $it['quantity']) {
+            echo "<script>alert('Quantity exceeds stock! Only {$it['quantity']} left.'); window.history.back();</script>";
+            exit;
+        }
+
+        // Nếu hợp lệ thì insert order
         $total = $it['price'] * $quantity;
 
         $sql = "INSERT INTO orders (itemid, custid, quantity, total)
@@ -40,10 +52,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             ':total' => $total
         ]);
 
+        // Trừ số lượng tồn kho
+        $updateStock = $conn->prepare("UPDATE item SET quantity = quantity - :qty WHERE itemid = :id");
+        $updateStock->execute([':qty' => $quantity, ':id' => $itemid]);
+
         header("Location: order_list.php");
         exit;
     } else {
-        echo "Invalid quantity.";
+        echo "<script>alert('Invalid item.'); window.history.back();</script>";
     }
 }
 ?>
@@ -64,7 +80,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 </head>
 <body>
     <h2>Create Order</h2>
-    <form method="post" action="customer_dashboard.php">
+    <form method="post">
         <input type="hidden" name="itemid" value="<?php echo htmlspecialchars($item['itemid']); ?>">
         <input type="hidden" name="custid" value="<?php echo htmlspecialchars($custid); ?>">
 
@@ -79,6 +95,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         <label>Price:</label><br>
         <input type="text" id="price" value="<?php echo htmlspecialchars($item['price']); ?>" readonly><br><br>
+
+        <label>Stock Available:</label><br>
+        <input type="text" value="<?php echo htmlspecialchars($item['quantity']); ?>" readonly><br><br>
 
         <label>Quantity:</label><br>
         <input type="number" id="quantity" name="quantity" value="1" min="1" onchange="updateTotal()" required><br><br>

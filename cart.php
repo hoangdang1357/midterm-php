@@ -75,7 +75,7 @@ $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
         <?php endif; ?>
     </table>
     <br>
-    <a href="customer_dashboard.php">Back to Dashboard</a> |
+    <a href="customer_dashboard.php">Back to Dashboard</a>
     <a href="logout.php">Logout</a>
 </body>
 </html>

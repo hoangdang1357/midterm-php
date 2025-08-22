@@ -2,23 +2,38 @@
 include("db.php");
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $name = $_POST['name'] ?? '';
+    $name = trim($_POST['name'] ?? '');
     $description = $_POST['description'] ?? '';
 
-    if (!empty($name)) {
-        try {
-            $sql = "INSERT INTO category (name, description) VALUES (:name, :description)";
-            $stmt = $conn->prepare($sql);
-            $stmt->bindParam(':name', $name);
-            $stmt->bindParam(':description', $description);
-            $stmt->execute();
-            header("Location: category_list.php");
-            exit;
-        } catch (PDOException $e) {
-            echo "Error: " . htmlspecialchars($e->getMessage());
-        }
+    // Kiểm tra tên danh mục có rỗng không
+    if (empty($name)) {
+        echo "Tên danh mục không được để trống.";
     } else {
-        echo "Category name cannot be empty.";
+        try {
+            // Bước 1: Kiểm tra tên danh mục đã tồn tại chưa
+            $check_sql = "SELECT COUNT(*) FROM category WHERE name = :name";
+            $check_stmt = $conn->prepare($check_sql);
+            $check_stmt->bindParam(':name', $name);
+            $check_stmt->execute();
+            $count = $check_stmt->fetchColumn();
+
+            // Bước 2: Nếu tên đã tồn tại, hiển thị thông báo lỗi
+            if ($count > 0) {
+                echo "Lỗi: Tên danh mục '" . htmlspecialchars($name) . "' đã tồn tại.";
+            } else {
+                // Bước 3: Nếu tên chưa tồn tại, thêm danh mục mới
+                $insert_sql = "INSERT INTO category (name, description) VALUES (:name, :description)";
+                $insert_stmt = $conn->prepare($insert_sql);
+                $insert_stmt->bindParam(':name', $name);
+                $insert_stmt->bindParam(':description', $description);
+                $insert_stmt->execute();
+
+                header("Location: category_list.php");
+                exit;
+            }
+        } catch (PDOException $e) {
+            echo "Lỗi: " . htmlspecialchars($e->getMessage());
+        }
     }
 }
 ?>
@@ -32,14 +47,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <body>
     <h2>Add Category</h2>
     <form method="post">
-        <label>Name:</label><br>
+        <label>name:</label><br>
         <input type="text" name="name" required><br><br>
 
-        <label>Description:</label><br>
+        <label>description:</label><br>
         <textarea name="description"></textarea><br><br>
 
-        <button type="submit">Save</button>
-        <a href="category_list.php">Cancel</a>
+        <button type="submit">Lưu</button>
+        <a href="category_list.php">Hủy</a>
     </form>
 </body>
 </html>
